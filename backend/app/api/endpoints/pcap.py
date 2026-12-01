@@ -1,10 +1,10 @@
-import os
 import uuid
 from pathlib import Path
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile
 from app.core.config import settings
 from app.schemas.pcap import PcapAnalysisResponse
 from app.services.pcap_parser import analyze_pcap_file
+from app.utils.security import cleanup_temp_file
 
 router = APIRouter(prefix="/api/pcap", tags=["PCAP Analysis"])
 
@@ -22,7 +22,10 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
 @router.post("/upload", response_model=PcapAnalysisResponse)
-async def upload_pcap(file: UploadFile = File(...)):
+async def upload_pcap(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+):
     if not file.filename:
         raise HTTPException(status_code=400, detail="Missing filename.")
 
@@ -57,4 +60,11 @@ async def upload_pcap(file: UploadFile = File(...)):
     with open(temp_path, "wb") as f:
         f.write(contents)
 
-    return await analyze_pcap_file(str(temp_path), original_filename=file.filename)
+    try:
+        result = await analyze_pcap_file(str(temp_path), original_filename=file.filename)
+    except Exception:
+        cleanup_temp_file(str(temp_path))
+        raise
+
+    background_tasks.add_task(cleanup_temp_file, str(temp_path))
+    return result
