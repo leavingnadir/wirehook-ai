@@ -24,9 +24,9 @@ app = FastAPI(
 )
 
 from app.api.endpoints import pcap
-
-# ... (after app = FastAPI(...))
+from app.api.endpoints import pcap, phishing
 app.include_router(pcap.router)
+app.include_router(phishing.router)
 
 app.add_middleware(
     CORSMiddleware,
