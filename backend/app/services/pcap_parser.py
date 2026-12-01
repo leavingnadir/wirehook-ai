@@ -6,6 +6,8 @@ from scapy.all import DNS, DNSQR, ICMP, IP, Raw, TCP, UDP, rdpcap
 from app.schemas.pcap import PcapAnalysisResponse, TopTalker
 from app.services.anomaly_detector import detect_anomalies
 from app.services.ioc_extractor import extract_iocs_from_packets
+from app.services.enrichment_bridge import enrich_pcap_indicators
+from app.services.llm_pcap import summarize_pcap_incident
 
 
 def _extract_tls_sni_pyshark(filepath: str) -> List[str]:
@@ -112,4 +114,9 @@ def _sync_parse_pcap(filepath: str, original_filename: str) -> PcapAnalysisRespo
 
 
 async def analyze_pcap_file(filepath: str, original_filename: str) -> PcapAnalysisResponse:
-    return await asyncio.to_thread(_sync_parse_pcap, filepath, original_filename)
+    result = await asyncio.to_thread(_sync_parse_pcap, filepath, original_filename)
+    result.enriched_iocs = await enrich_pcap_indicators(
+        result.extracted_ips, result.extracted_domains
+    )
+    result.ai_summary = await summarize_pcap_incident(result)
+    return result

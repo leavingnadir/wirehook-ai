@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException
 from app.schemas.phishing import PhishingAnalysisResponse, PhishingAnalyzeRequest
 from app.services.email_auth import parse_email_authentication
 from app.services.header_parser import parse_email_headers
+from app.services.llm_phishing import evaluate_phishing_with_llm
 from app.services.phishing_enrichment import enrich_phishing_indicators
 from app.services.url_analyzer import extract_and_inspect_urls
 
@@ -35,7 +36,7 @@ async def analyze_phishing(payload: PhishingAnalyzeRequest):
         auth_results=auth_results,
     )
 
-    return PhishingAnalysisResponse(
+    response = PhishingAnalysisResponse(
         sender=header_data.get("sender"),
         return_path=header_data.get("return_path"),
         reply_to=header_data.get("reply_to"),
@@ -49,3 +50,13 @@ async def analyze_phishing(payload: PhishingAnalyzeRequest):
         origin_ip_enrichment=origin_ip_enrichment,
         risk_score=risk_score,
     )
+
+    llm_eval = await evaluate_phishing_with_llm(
+        analysis=response,
+        email_body=payload.email_body or "",
+    )
+    response.risk_score = llm_eval["risk_score"]
+    response.attack_category = llm_eval["attack_category"]
+    response.phishing_tactics_found = llm_eval["phishing_tactics_found"]
+
+    return response
