@@ -23,6 +23,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+from app.api.endpoints import pcap
+
+# ... (after app = FastAPI(...))
+app.include_router(pcap.router)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
